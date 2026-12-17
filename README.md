@@ -1,30 +1,57 @@
 # OnlyFy Patcher
 
-Version 0.1.0 — read-only compatibility checker.
+Version 0.2.0 — local appearance patching and compatibility checking.
 
-This initial implementation inventories a locally supplied APK, calculates its SHA-256, compares it with a known reference, and optionally verifies ZIP CRC integrity. It does not modify, sign, install, or redistribute APKs.
+This project edits appearance resources in a locally supplied APK for personal, authorized customization. It does not redistribute Spotify binaries or modify playback, subscriptions, advertising, authentication, DRM, executable code, or the manifest.
 
-## Usage (Windows, macOS, Linux)
+## Supported input
+
+Spotify 9.2.8.2987, package com.spotify.music, version code 149442989.
+Exact SHA-256: e1e2008e305724928f16db980cce2fdea03b6bc4ad3a4747c1ca89c60d7fcd9f
+
+Other builds, including different builds with the same version name, are rejected until independently reviewed. A hash match alone does not establish publisher authenticity.
+
+## Windows / macOS / Linux
 
 Install Python 3.9 or newer. No third-party Python packages are needed.
 
+1. Inspect your local APK:
+
 ```powershell
-python inspect_apk.py "C:\path\to\spotify.apk" --verify --require-reference
+python inspect_apk.py "spotify.apk" --verify --require-reference
 ```
 
-Omit `--require-reference` to inspect other APK versions. Exit code 0 means inspection succeeded, 1 means inspection failed, and 2 means the exact reference did not match when required.
+2. Apply any combination of appearance patches:
 
-## Initial reference
+```powershell
+python patch_appearance.py "spotify.apk" "OnlyFy-unsigned.apk" --accent blue --amoled --icon blue
+```
 
-- Version label from supplied filename: Spotify 9.2.8.2987
-- Size: 161,356,927 bytes
-- SHA-256: e1e2008e305724928f16db980cce2fdea03b6bc4ad3a4747c1ca89c60d7fcd9f
-- DEX files: 14
-- ZIP entries: 4,660
-- ABIs: arm64-v8a, armeabi-v7a, x86, x86_64
+- `--accent blue|purple|pink`: recolors 28 named bright-accent resource values, including base, highlighted and pressed variants.
+- `--amoled`: changes two base-background resources to pure black.
+- `--icon blue|purple|pink`: recolors the default adaptive icon's foreground vector (Android 8+). Legacy raster icons are unchanged.
+- Omit flags for any appearance patch you do not want.
 
-The supplied file passed ZIP CRC verification and exact-hash comparison. Synthetic fixtures also passed the architecture/count and missing-manifest checks. A hash match does not establish publisher authenticity. Manifest contents and Android signing identity have not been independently verified. An unmatched APK is not necessarily incompatible.
+The patcher validates the input hash and original values, writes a new archive, checks CRCs and checks that all unrelated entries are unchanged. The source APK is never overwritten.
 
-## Scope
+## Local signing (required before Android installation)
 
-Read-only APK diagnostics and future authorized UI compatibility testing. No subscription, advertising, authentication, or DRM bypasses. No Spotify binaries are distributed. This is not an installable Android app or a working patch engine yet.
+The output is unsigned, not an installable APK. If you have permission to modify the app, use the Android SDK Build Tools and your own private signing key. Keep the key and password private. For example, with recent build tools on PATH:
+
+```powershell
+zipalign -P 16 -v 4 OnlyFy-unsigned.apk OnlyFy-aligned.apk
+apksigner sign --ks your-local-key.jks --out OnlyFy-signed.apk OnlyFy-aligned.apk
+apksigner verify --verbose OnlyFy-signed.apk
+```
+
+See https://developer.android.com/tools/apksigner and https://developer.android.com/tools/zipalign.
+
+A locally signed APK cannot update an official installation signed by Spotify. Do not remove the official app merely to test this: app data may be lost. Login, playback and integrity checks may fail on modified builds. No signature-check bypasses are provided.
+
+## Verification
+
+The exact reference APK was inspected. The blue + AMOLED + blue icon combination was rebuilt locally and passed archive CRC verification. Independent SHA-256 comparisons of all 4,660 entries confirmed that only resources.arsc and the adaptive foreground vector changed. All 14 DEX files, the manifest, and native libraries retained their original contents.
+
+No Android signing tools or emulator were available for runtime verification. Actual UI coverage and launch/login/playback compatibility remain unverified. Hardcoded and server-provided colors may be unchanged. The purple and pink palettes use the same verified resource locations.
+
+This is a local desktop Python patcher, not an Android patcher app or a published APK release.
