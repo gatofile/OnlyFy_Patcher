@@ -61,4 +61,8 @@ This is a local desktop Python patcher, not an Android patcher app or a publishe
 - `clone_identity.py`: local installation identity customization for the v0.2.01 test build. It preserves executable code. Its output is unsigned.
 - `refine_theme.py`: the v0.2.02 appearance-only refinement. It requires the exact signed v0.2.01 input, adjusts 21 color values and increments the manifest version code.
 
-The local test APK v0.2.02 was previously checked for archive integrity, alignment and signing-certificate continuity with v0.2.01; Android runtime behavior was not verified. The APK and private signing key are not in this repository. These files are patcher source, not the original application's proprietary source code. No v1.0.0 APK release has been published.
+The local test APK v0.2.02 was previously checked for archive integrity, alignment and signing-certificate continuity with v0.2.01; Android runtime behavior was not verified. The APK and private signing key are not in this repository. These files are patcher source, not the original application's proprietary source code. [v1.0.0](https://github.com/gatofile/OnlyFy_Patcher/releases/tag/v1.0.0) is published as a source-only release; no APK asset is attached.
+
+## Repeatable authorized appearance builds
+
+See [BUILDING.md](BUILDING.md) for private input, one-time signing setup, and the manual build workflow. Future runs produce a signed cosmetic-only test APK in a draft release. No subscription or advertising restrictions are changed.
