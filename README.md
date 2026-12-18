@@ -1,8 +1,8 @@
 # OnlyFy Patcher
 
-Version 0.2.0 — local appearance patching and compatibility checking.
+Version 0.2.02 — local appearance patching and compatibility checking.
 
-This project edits appearance resources in a locally supplied APK for personal, authorized customization. It does not redistribute Spotify binaries or modify playback, subscriptions, advertising, authentication, DRM, executable code, or the manifest.
+This project edits appearance resources in a locally supplied APK for personal, authorized customization. It does not redistribute Spotify binaries or modify playback, subscriptions, advertising, authentication, DRM or executable code. The optional local installation identity step modifies only the manifest.
 
 ## Supported input
 
@@ -13,7 +13,7 @@ Other builds, including different builds with the same version name, are rejecte
 
 ## Windows / macOS / Linux
 
-Install Python 3.9 or newer. No third-party Python packages are needed.
+Install Python 3.11 or newer. No third-party Python packages are needed.
 
 1. Inspect your local APK:
 
@@ -55,3 +55,10 @@ The exact reference APK was inspected. The blue + AMOLED + blue icon combination
 No Android signing tools or emulator were available for runtime verification. Actual UI coverage and launch/login/playback compatibility remain unverified. Hardcoded and server-provided colors may be unchanged. The purple and pink palettes use the same verified resource locations.
 
 This is a local desktop Python patcher, not an Android patcher app or a published APK release.
+
+## Additional test-build source
+
+- `clone_identity.py`: local installation identity customization for the v0.2.01 test build. It preserves executable code. Its output is unsigned.
+- `refine_theme.py`: the v0.2.02 appearance-only refinement. It requires the exact signed v0.2.01 input, adjusts 21 color values and increments the manifest version code.
+
+The local test APK v0.2.02 was previously checked for archive integrity, alignment and signing-certificate continuity with v0.2.01; Android runtime behavior was not verified. The APK and private signing key are not in this repository. These files are patcher source, not the original application's proprietary source code. No v1.0.0 APK release has been published.
