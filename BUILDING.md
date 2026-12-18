@@ -1,10 +1,10 @@
 # One-time setup for authorized cosmetic APK builds
 
-The v1.0.0 release is a source-only release. The compiled v0.2.02 test APK is separate from this repository. Only upload application binaries for which you have the right to redistribute them.
+The v0.2.02 release is a source-only release. The compiled v0.2.02 test APK is separate from this repository. Only upload application binaries for which you have the right to redistribute them.
 
-## Existing v1.0.0 release
+## Existing v0.2.02 release
 
-If authorized to distribute the existing signed v0.2.02 APK, edit the v1.0.0 release in GitHub and attach the file as a release asset. Update the title and notes to clearly identify the APK as an appearance-only test build. Do not claim a Premium unlock.
+If authorized to distribute the existing signed v0.2.02 APK, edit the v0.2.02 release in GitHub and attach the file as a release asset. Update the title and notes to clearly identify the APK as an appearance-only test build. Do not claim a Premium unlock.
 
 ## Future builds
 
@@ -24,7 +24,7 @@ The manual **Build authorized appearance APK** workflow creates a signed cosmeti
        [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path .\onlyfy-local.jks))) | Set-Clipboard
 
    Add it as the GitHub Actions secret APK_KEYSTORE_BASE64. Add APK_KEYSTORE_PASSWORD with the password and, if the key password differs, APK_KEY_PASSWORD. Add the repository variable APK_KEY_ALIAS with onlyfy (or your actual key alias). Do not share the encoded keystore or passwords with anyone.
-6. In Actions, select **Build authorized appearance APK** and use **Run workflow**. Choose a new release tag, starting with v1.0.1. Use Android version code 149442991 for the first new build, increasing it each time. The workflow compiles the Python scripts, verifies the input, builds the cosmetic APK, aligns it and signs it with your key, and verifies the signature before creating a draft release.
+6. In Actions, select **Build authorized appearance APK** and use **Run workflow**. Choose a new release tag, starting with v0.2.03. Use Android version code 149442991 for the first new build, increasing it each time. The workflow compiles the Python scripts, verifies the input, builds the cosmetic APK, aligns it and signs it with your key, and verifies the signature before creating a draft release.
 7. Review the draft, test installation and playback on your device, then publish only if you have distribution rights. APK assets must not contain private signing keys, credentials, or personal account data.
 
 After the one-time setup, each new appearance build can use the same private input and signing key. If the underlying APK version changes, it needs a separate compatibility review. Runtime behavior is not guaranteed. The original source application is not included in this repository.
