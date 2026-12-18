@@ -1,0 +1,93 @@
+name: Build authorized appearance APK
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "New release tag (e.g. v1.0.1; must not already exist)"
+        required: true
+        default: "v1.0.1"
+        type: string
+      version_code:
+        description: "Android version code (increase each time)"
+        required: true
+        default: "149442991"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate release settings and configuration
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          VERSION_CODE: ${{ inputs.version_code }}
+          INPUT_REPO: ${{ vars.APK_INPUT_REPO }}
+          INPUT_TAG: ${{ vars.APK_INPUT_TAG }}
+          INPUT_ASSET: ${{ vars.APK_INPUT_ASSET }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$VERSION_CODE" =~ ^[0-9]{1,10}$ ]]
+          [[ -n "$INPUT_REPO" && -n "$INPUT_TAG" && -n "$INPUT_ASSET" ]]
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release already exists; choose a fresh tag." >&2
+            exit 1
+          fi
+          python3 -m py_compile inspect_apk.py patch_appearance.py clone_identity.py refine_theme.py build_appearance.py
+      - name: Download privately supplied authorized input
+        env:
+          GH_TOKEN: ${{ secrets.APK_INPUT_READ_TOKEN }}
+          INPUT_REPO: ${{ vars.APK_INPUT_REPO }}
+          INPUT_TAG: ${{ vars.APK_INPUT_TAG }}
+          INPUT_ASSET: ${{ vars.APK_INPUT_ASSET }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          mkdir -p "$RUNNER_TEMP/onlyfy-input"
+          gh release download "$INPUT_TAG" --repo "$INPUT_REPO" --pattern "$INPUT_ASSET" --dir "$RUNNER_TEMP/onlyfy-input"
+          mv "$RUNNER_TEMP/onlyfy-input/$INPUT_ASSET" "$RUNNER_TEMP/onlyfy-reference.apk"
+          python3 inspect_apk.py "$RUNNER_TEMP/onlyfy-reference.apk" --verify --require-reference
+      - name: Build appearance-only APK
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          python3 build_appearance.py "$RUNNER_TEMP/onlyfy-reference.apk" "$RUNNER_TEMP/onlyfy-unsigned.apk" --version-code "$VERSION_CODE"
+      - name: Align, sign, verify and record digest
+        env:
+          KS_B64: ${{ secrets.APK_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.APK_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.APK_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ vars.APK_KEY_ALIAS }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          test -n "$KS_B64"
+          test -n "$KS_PASS"
+          test -n "$KEY_ALIAS"
+          if [[ -z "$KEY_PASS" ]]; then export KEY_PASS="$KS_PASS"; fi
+          umask 077
+          key="$RUNNER_TEMP/onlyfy-keystore.jks"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KS_B64" | base64 --decode > "$key"
+          tools_dir="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          test -x "$tools_dir/zipalign"
+          test -x "$tools_dir/apksigner"
+          "$tools_dir/zipalign" -P 16 -v 4 "$RUNNER_TEMP/onlyfy-unsigned.apk" "$RUNNER_TEMP/onlyfy-aligned.apk" > /dev/null
+          mkdir -p dist
+          "$tools_dir/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out "dist/OnlyFy-$RELEASE_TAG.apk" "$RUNNER_TEMP/onlyfy-aligned.apk"
+          "$tools_dir/apksigner" verify --verbose "dist/OnlyFy-$RELEASE_TAG.apk"
+          "$tools_dir/zipalign" -c -P 16 4 "dist/OnlyFy-$RELEASE_TAG.apk"
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+      - name: Attach build to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release create "$RELEASE_TAG" dist/*.apk dist/SHA256SUMS.txt \
+            --draft --target "$GITHUB_SHA" --title "OnlyFy appearance test $RELEASE_TAG" \
+            --notes "Appearance-only test APK. Subscription, advertising, authentication and DRM behavior are unmodified. Android runtime compatibility is unverified. Review the build and confirm distribution rights before publishing."
